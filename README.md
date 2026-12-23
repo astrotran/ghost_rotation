@@ -1,12 +1,28 @@
 # GHOST (**G**aussian-process, **H**armonic-Oscillation, and **S**elf-correlation **T**oolkit)
 
-GHOST is a desktop Python tool for inspecting stellar light curves and rotation periods. This first functional update is **GHOST_V0_2.py**, based on the existing Tkinter application.
+GHOST is a desktop Python tool for inspecting stellar light curves and rotation periods. The current desktop version is **GHOST_V0_3.py**, based on the existing Tkinter application.
 
 - ACF, BGLS, classical Lomb–Scargle (LS), generalized Lomb–Scargle (GLS), and FFT searches, for full or half sectors.
 - Ranked peaks and phase plots at P/2, P, and 2P, with a manually editable inspection period.
 - Median aggregation by default, with mean available. Batch star periods combine estimates within each sector, then combine sector values with equal sector weight.
 - Rossby numbers from Noyes1984 (B−V), Wright2011 (V−Ks), or Cranmer & Saar2011 (effective temperature), using manual or queried inputs.
 - CSV, JSON, and figure exports; optional GP fitting retained from v0.1.
+
+## v0.3: period scatter
+
+Select all light curves for the stars of interest, verify their member and sector IDs, then use **Batch → Analyze Selected LCs**. In **Final star summary**, double-click a star or choose it in **Period distribution**. Export the final star table for one row per star; use **Save distribution** for a PNG or PDF. Single-file CLI analysis cannot measure repeatability across sectors.
+
+For each star, reduce finite positive raw method/segment estimates within each known sector by median (default) or mean. Multiple reductions and half sectors contribute within a sector only. Each sector then has equal weight. Padded numeric sector labels are normalized. Combined estimates, GP fits and secondary peaks are excluded.
+
+- `prot`: median of sector medians or mean of sector means, in days.
+- `prot_std`: sample standard deviation of those sector values about their arithmetic mean (N−1 denominator), in days. This is repeatability, not uncertainty on the median. Blank with fewer than two usable sectors. `std_prot` is the legacy alias.
+- `prot_mad` and `prot_iqr`: unscaled median absolute deviation and interquartile range of sector values (days). `prot_relative_std` is the dimensionless ratio of scatter to period.
+- `prot_std_all`: scatter of the individual estimates; these are correlated. `prot_std_ls`, etc. use one value per sector for the named method. `prot_std_methods` measures scatter across the resulting method centers. All standard deviations require two contributing values.
+- `n_measurements` and `n_sectors_used`: contributing estimates and sectors.
+
+The histogram counts estimates, so heavily sampled sectors may dominate it. The lower panel shows individual estimates (overlap possible) and one diamond per sector. The dashed line can fall between two peaks. No harmonic is automatically corrected.
+
+Run `python demo_v03.py` to create four synthetic CSV light curves, a scatter summary, a measurements table and a plot under `demo_output/`. The injected 5-day signal has a stronger 2.5-day harmonic in the first two sectors. Select only the four Demo_s*.csv files when testing the GUI.
 
 ## Run
 
@@ -18,7 +34,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 # macOS/Linux instead: source .venv/bin/activate
 python -m pip install -r requirements.txt
-python GHOST_V0_2.py
+python GHOST_V0_3.py
 ```
 
 Tkinter must be included with your Python installation (on Ubuntu, install `python3-tk`). No server is required. The earlier `stellar-lc-platform/` web scaffold is retained for future work; it is separate from this desktop release.
@@ -38,8 +54,8 @@ This illustrates the format; supply a real time series with enough samples and b
 ## Command line
 
 ```sh
-python GHOST_V0_2.py --file lightcurve.csv --period-method LS,GLS,FFT --segment all --pmin 0.2 --pmax 10 --aggregation median --output results/star
-python GHOST_V0_2.py --file lightcurve.csv --period-method GLS --fold-period 4.2 --calculate-rossby --rossby-relation Wright2011 --v-ks 2.0 --output results/star
+python GHOST_V0_3.py --file lightcurve.csv --period-method LS,GLS,FFT --segment all --pmin 0.2 --pmax 10 --aggregation median --output results/star
+python GHOST_V0_3.py --file lightcurve.csv --period-method GLS --fold-period 4.2 --calculate-rossby --rossby-relation Wright2011 --v-ks 2.0 --output results/star
 ```
 
 To query instead of entering a color, add `--calculate-rossby --query-photometry --member-id "HD 189733"` and select `--rossby-relation`. Cranmer2011 uses `--teff` in kelvin. Catalog failures are reported; manual inputs remain available.

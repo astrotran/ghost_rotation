@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import GHOST_V0_2 as g
+import GHOST_V0_3 as g
 
 
 def lightcurve(period=2.8):
@@ -159,3 +159,37 @@ def test_rossby_propagation_before_photometry_is_available():
     detail, lc = g.propagate_star_rossby_to_batch_tables(detail, lc, stars)
     assert lc.rossby_number.isna().all()
     assert detail.rossby_relation.isna().all()
+
+
+def record(star, sector, periods):
+    return dict(path=f"{star}_{sector}.csv", metadata=g.LCMetadata(star,sector,"QLP"),
+                analysis=fake_analysis(periods))
+
+
+@pytest.mark.parametrize("agg,expected", [("median",[2,5,8]), ("mean",[3,5,8])])
+def test_sector_scatter(agg,expected):
+    records = [record("A","0001",[2,2,5]),record("A","S1",[2,2,5]),
+               record("A","2",[5]*3),record("A","3",[8]*3),
+               record("A","",[80]*3),record("B","2",[50]*3)]
+    rows, _, stars = g.build_batch_tables(records,"final_averaged_prot",agg)
+    a,b = stars.iloc[0],stars.iloc[1]
+    assert a.n_sectors_used == 3 and a.n_measurements == 12
+    assert a.prot_std == pytest.approx(np.std(expected,ddof=1))
+    assert a.prot_std_ls == a.std_prot == a.prot_std
+    assert np.isnan(b.prot_std) and b.prot_std_all == 0
+    assert a.prot == a.final_prot
+    fig = g.Figure()
+    g.draw_distribution(fig,rows,a)
+    assert sum(p.get_height() for p in fig.axes[0].patches) == 12
+    np.testing.assert_allclose(fig.axes[1].collections[-1].get_offsets()[:,0],expected)
+
+
+def test_missing_sector_and_individual_scatter():
+    rows,_,stars = g.build_batch_tables([record("A","",[3]*3),record("B","7",[2,2,5])],
+                                       "final_averaged_prot")
+    a,b = stars.iloc[0], stars.iloc[1]
+    assert a.n_sectors_used == 0 and np.isnan(a.prot_std)
+    assert np.isnan(b.prot_std) and b.prot_std_all == pytest.approx(np.sqrt(3))
+    fig = g.Figure()
+    g.draw_distribution(fig,rows,a)
+    assert not fig.axes

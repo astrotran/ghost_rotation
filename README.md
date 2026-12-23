@@ -24,6 +24,34 @@ The histogram counts estimates, so heavily sampled sectors may dominate it. The 
 
 Run `python demo_v03.py` to create four synthetic CSV light curves, a scatter summary, a measurements table and a plot under `demo_output/`. The injected 5-day signal has a stronger 2.5-day harmonic in the first two sectors. Select only the four Demo_s*.csv files when testing the GUI.
 
+## Server / no display
+
+Keep **GHOST_V0_3_server.py** and **GHOST_V0_3.py** together. Install the same requirements as below. The server entry point always uses Matplotlib Agg, never opens Tk, and prints help with `--help`. It works on local files; no archive download or catalog query runs in batch mode.
+
+```sh
+python -m pip install -r requirements.txt
+python GHOST_V0_3_server.py --input /data/NYMG --output runs/NYMG --dry-run
+python GHOST_V0_3_server.py --input /data/NYMG --output runs/NYMG --methods ACF,BGLS,GLS --segment all --aggregation median --workers 4
+```
+
+Inspect **inventory.csv** after the dry run. Verify member IDs and sectors before starting a large job. Supply one or more directories after `--input`; all are searched recursively. Use separate output folders per sample, especially if identifiers overlap. Supported extensions: .fits, .fit, .fts, .fz, .csv, .txt, .tsv, .dat. Limit discovery with e.g. `--pattern '*.fits'`. Keep unrelated tables out of input folders. Use `--limit 20` with a separate pilot output to estimate resource usage. Default: one worker, five methods, all segments, 0.1–13 d. Lower `--pmax` for short baselines. Use only as many processes as allocated. Workers discard full spectra after measurement; compact results and final tables still scale with sample size.
+
+For custom names or Gaia IDs, use `--manifest targets.csv` instead of `--input`. Paths may be absolute or relative to the manifest. Preserve IDs as strings. Example:
+
+```csv
+path,member_id,sector,lc_source
+lc/a.csv,L 34-26,6,QLP
+lc/b.fits,L 34-26,33,SPOC
+```
+
+Use a dedicated output folder outside the source tree. Repeat the command with **--resume** after interruption. A local SQLite checkpoint commits every 25 files and on normal shutdown; successful results are reused by absolute path, size, modification time, version and analysis options. Failed inputs are retried. Use a fresh directory if content changed without size or timestamp changes. Never run simultaneous jobs into one folder. CSVs are rebuilt for the current inputs after processing. Use a fresh output for different samples; old optional PNGs are not removed.
+
+- **stars.csv**: one row per normalized member including `prot`, `prot_std`, and sector counts. Check `n_sectors_used` before interpreting blanks.
+- **lightcurves.csv**, **measurements.csv**: per-file status and individual segment/method measurements. As in the desktop export, `method` identifies the segment and `note` identifies the algorithm.
+- **issues.csv**: failed files, unavailable periods, or missing grouping metadata. Exit 1 means some files need review; successful files are retained. Inspect measurements for partial method failures. Exit 2 indicates invalid arguments.
+- **settings.json**, **inventory.csv**, **checkpoint.sqlite**: run configuration, input list and restart data. Add `--plots` for per-star distribution PNGs.
+- For single-file diagnostics, optional GP or Rossby calculations use `python GHOST_V0_3_server.py single --file lc/a.csv --period-method GLS --output results/a`. See `single --help`.
+
 ## Run
 
 Use Python 3.11 or 3.12. From this repository's root:

@@ -193,3 +193,34 @@ def test_missing_sector_and_individual_scatter():
     fig = g.Figure()
     g.draw_distribution(fig,rows,a)
     assert not fig.axes
+
+
+def test_multicadence_directory_groups_by_star_and_sector():
+    from types import SimpleNamespace
+    gui = SimpleNamespace(membership_df=None)
+    groups = {
+        (3,): ("120.0",),
+        (4,6,7,10,11,12,13): ("120.0", "1799.9999999999995"),
+        (27,30,33,34,36,37,38,39,61): ("20.0", "120.0", "600.0"),
+        (63,64,66,67,87,88,90,93,94): ("20.0", "120.00000000000097", "199.99999999999991"),
+        (97,): ("120.00000000000097", "199.99999999999991"),
+    }
+    records = []
+    for sectors, cadences in groups.items():
+        for sector in sectors:
+            for cadence in cadences:
+                path = f"L 34-26_{sector}_{cadence}.csv"
+                meta = g.RotationGUI.infer_metadata(gui, path)
+                assert (meta.member_id, meta.sector) == ("L 34-26", str(sector))
+                records.append(dict(path=path,metadata=meta,analysis=fake_analysis([sector]*3)))
+    _, lc, stars = g.build_batch_tables(records, "final_averaged_prot")
+    assert len(lc) == 71 and len(stars) == 1
+    assert stars.iloc[0].n_sectors_used == 27
+    assert stars.iloc[0].prot_std == pytest.approx(np.std([s for group in groups for s in group],ddof=1))
+
+
+def test_numeric_suffix_keeps_distinct_stars_and_existing_formats():
+    for name in ("L 34-26", "L 34-27", "TIC_112233"):
+        assert g.infer_lc_metadata(name+"_006_120.fits.gz").member_id == name
+    assert g.infer_lc_metadata("TIC_123_42.csv").member_id == "TIC_123_42"
+    assert g.infer_lc_metadata("TIC_123__S0006__QLP.csv").sector == "0006"

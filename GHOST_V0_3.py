@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GHOST v0.3: desktop stellar rotation analysis with ACF, BGLS, LS, GLS and FFT.
+GHOST v0.3.1: desktop stellar rotation analysis with ACF, BGLS, LS, GLS and FFT.
 
 Full/half-sector measurements include ranked diagnostic peaks. Phase folding
 and P/2, P, 2P comparisons are available without a GP. Optional exact/celerite2
@@ -19,7 +19,7 @@ Run `python GHOST_V0_3.py` for Tkinter, or `--help` for CLI. GP is opt-in via
 
 from __future__ import annotations
 
-TOOL_VERSION = "GHOST-V0.3-2026-12-22"
+TOOL_VERSION = "GHOST-V0.3.1-2026-12-22"
 
 import argparse
 import csv
@@ -501,6 +501,16 @@ def infer_lc_metadata(path: str) -> LCMetadata:
         "", stem, flags=re.I,
     )
     match = re.search(r"(?:^|_)S(\d+)(?:_|$)", cleaned, flags=re.I)
+    if not match:
+        # Some TESS exports use <member>_<sector>_<exposure seconds>.
+        # Anchor on the right so catalog numbers remain part of the member.
+        # Only recognize standard cadences, allowing floating-point roundoff.
+        parts = re.fullmatch(r"(.+)_([0-9]{1,4})_([0-9]+(?:\.[0-9]*)?)", cleaned)
+        if parts and int(parts[2]) > 0:
+            cadence = float(parts[3])
+            if any(math.isclose(cadence, seconds, abs_tol=1e-5)
+                   for seconds in (20, 120, 200, 600, 1800)):
+                return LCMetadata(strip_lc_product_suffix(parts[1]), str(int(parts[2])), source)
     sector = match.group(1) if match else ""
     prefix = cleaned[: match.start()].strip("_") if match else cleaned
     member = strip_lc_product_suffix(prefix)
@@ -3787,7 +3797,7 @@ class RotationGUI:
         self.tk = tk
         self.ttk = ttk
         self.root = root
-        self.root.title("GHOST v0.3 — Stellar Rotation Workbench")
+        self.root.title("GHOST v0.3.1 — Stellar Rotation Workbench")
         self.root.geometry("1500x920")
 
         self.directory = self._load_last_directory()
@@ -5730,7 +5740,7 @@ def run_cli(args) -> int:
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="GHOST v0.3: ACF/BGLS/LS/GLS/FFT, ranked peaks, phase folds, optional GP and Rossby"
+        description="GHOST v0.3.1: ACF/BGLS/LS/GLS/FFT, ranked peaks, phase folds, optional GP and Rossby"
     )
     parser.add_argument("--file", help="FITS/CSV/TXT light curve")
     parser.add_argument("--no-gui", action="store_true", help="Run command-line mode")
